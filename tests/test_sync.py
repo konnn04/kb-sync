@@ -9,7 +9,7 @@ from tests.conftest import make_article
 
 class FakeStore:
     def __init__(self, fail_upload_for=()):
-        self.docs: dict[str, str] = {}  # doc name -> display name
+        self.docs: dict[str, str] = {}  
         self.fail_upload_for = set(fail_upload_for)
 
     def list_documents(self):
