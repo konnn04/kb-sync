@@ -55,8 +55,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if git ls-remote --exit-code --heads origin "$LOG_BRANCH" >/dev/null; then
-            git fetch --depth=1 origin "$LOG_BRANCH"
+          if git ls-remote --exit-code --heads origin "refs/heads/$LOG_BRANCH" >/dev/null; then
+            git fetch --depth=1 origin "refs/heads/$LOG_BRANCH"
             git checkout -B "$LOG_BRANCH" FETCH_HEAD
           else
             git checkout --orphan "$LOG_BRANCH"
@@ -73,4 +73,4 @@ jobs:
 
           git add "$LOG_DIR"
           git commit -m "logs: $name"
-          git push origin "$LOG_BRANCH"
+          git push origin "HEAD:refs/heads/$LOG_BRANCH"
