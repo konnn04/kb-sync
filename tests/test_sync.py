@@ -104,3 +104,12 @@ def test_one_failed_upload_does_not_stop_the_rest(cfg):
 def test_estimate_chunks():
     assert estimate_chunks("word " * 10, 300, 40) == 1
     assert estimate_chunks("word " * 1000, 300, 40) > 1
+
+
+def test_parallel_upload_counts_are_correct(cfg):
+    cfg = replace(cfg, upload_workers=4)
+    store = FakeStore(fail_upload_for={"7"})
+    articles = [make_article(i) for i in range(1, 21)]
+    stats = run(articles, store, cfg)
+    assert (stats.added, stats.failed) == (19, 1)
+    assert len(store.docs) == 19

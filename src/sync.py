@@ -1,6 +1,7 @@
 import logging
 import math
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Protocol
 
 from .config import Config
@@ -47,6 +48,15 @@ def _index_remote(docs: list[RemoteDoc]) -> dict[int, list[tuple[str, RemoteDoc]
     return index
 
 
+def _sync_one(item: Item, existing: list[tuple[str, RemoteDoc]], store: Store, cfg: Config) -> str:
+    """Upload one changed article, then delete its stale versions. Returns 'added' or 'updated'."""
+    stale = [d for h, d in existing if h != item.hash]
+    store.upload(item.filename, item.markdown)
+    for doc in stale:
+        store.delete(doc.name)
+    return "updated" if existing else "added"
+
+
 def sync(items: list[Item], store: Store, cfg: Config, full_scrape: bool) -> Stats:
     if not items:
         raise ValueError("no articles to sync; refusing to continue")
@@ -54,29 +64,45 @@ def sync(items: list[Item], store: Store, cfg: Config, full_scrape: bool) -> Sta
     stats = Stats()
     remote = _index_remote(store.list_documents())
     seen: set[int] = set()
+    todo: list[Item] = []
 
     for item in items:
         seen.add(item.article_id)
         existing = remote.get(item.article_id, [])
-        current = [d for h, d in existing if h == item.hash]
-        stale = [d for h, d in existing if h != item.hash]
-        try:
-            if current:
-                stats.skipped += 1
+        if any(h == item.hash for h, _ in existing):
+            stats.skipped += 1
+            # drop leftover older versions, if any
+            for h, doc in existing:
+                if h != item.hash:
+                    try:
+                        store.delete(doc.name)
+                    except Exception:
+                        log.exception("failed to delete stale version of article %s", item.article_id)
+                        stats.failed += 1
+        else:
+            todo.append(item)
+
+    # Workers only call the store; counters are updated here on the main thread (no locks needed).
+    with ThreadPoolExecutor(max_workers=max(cfg.upload_workers, 1)) as pool:
+        futures = {
+            pool.submit(_sync_one, item, remote.get(item.article_id, []), store, cfg): item
+            for item in todo
+        }
+        for future in as_completed(futures):
+            item = futures[future]
+            try:
+                outcome = future.result()
+            except Exception:
+                log.exception("failed to sync article %s", item.article_id)
+                stats.failed += 1
+                continue
+            if outcome == "added":
+                stats.added += 1
             else:
-                store.upload(item.filename, item.markdown)  
-                stats.chunks_estimated += estimate_chunks(
-                    item.markdown, cfg.chunk_max_tokens, cfg.chunk_overlap_tokens
-                )
-                if existing:
-                    stats.updated += 1
-                else:
-                    stats.added += 1
-            for doc in stale:
-                store.delete(doc.name)
-        except Exception:
-            log.exception("failed to sync article %s", item.article_id)
-            stats.failed += 1
+                stats.updated += 1
+            stats.chunks_estimated += estimate_chunks(
+                item.markdown, cfg.chunk_max_tokens, cfg.chunk_overlap_tokens
+            )
 
     if full_scrape: 
         for article_id, existing in remote.items():

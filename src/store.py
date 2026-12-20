@@ -1,4 +1,5 @@
 import logging
+import random
 import tempfile
 import time
 from pathlib import Path
@@ -46,7 +47,8 @@ class GeminiStore:
                     if attempt == cfg.max_retries:
                         raise
                     log.warning("upload of %s failed (%s), retry %d", filename, exc, attempt + 1)
-                    time.sleep(cfg.backoff_base_s * 2**attempt)
+                    delay = cfg.backoff_base_s * 2**attempt
+                    time.sleep(delay + random.uniform(0, delay * 0.5))  # jitter: threads don't retry in lockstep
 
     def delete(self, doc_name: str) -> None:
         self._client.file_search_stores.documents.delete(

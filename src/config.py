@@ -40,7 +40,8 @@ class Config:
     request_timeout_s: float = 30.0
     max_retries: int = 4
     backoff_base_s: float = 1.5
-    upload_poll_s: float = 2.0
+    upload_poll_s: float = 3.0
+    upload_workers: int = 3
     upload_timeout_s: float = 300.0
 
 
@@ -54,6 +55,7 @@ def load_config() -> Config:
         locale=os.getenv("ZENDESK_LOCALE", defaults.locale),
         max_articles=_int("MAX_ARTICLES", defaults.max_articles),
         output_dir=os.getenv("OUTPUT_DIR", defaults.output_dir),
+        upload_workers=_int("UPLOAD_WORKERS", defaults.upload_workers),
         chunk_max_tokens=_int("CHUNK_MAX_TOKENS", defaults.chunk_max_tokens),
         chunk_overlap_tokens=_int("CHUNK_OVERLAP_TOKENS", defaults.chunk_overlap_tokens),
     )
