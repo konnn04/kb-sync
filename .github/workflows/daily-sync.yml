@@ -5,6 +5,18 @@ on:
     - cron: "0 19 * * *"      # UTC, i.e. 02:00 Vietnam time
   workflow_dispatch:           # manual run button
 
+permissions:
+  contents: write              # needed to push logs to the run-logs branch
+
+concurrency:
+  group: daily-sync            # never run two syncs (or two log pushes) at once
+  cancel-in-progress: false
+
+env:
+  LOG_BRANCH: run-logs
+  LOG_DIR: logs
+  MAX_LOG_FILES: 100
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -30,3 +42,35 @@ jobs:
         with:
           name: run-log
           path: run.log
+
+      - name: Publish log to run-logs branch (keep newest 100)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -f run.log ] || { echo "no run.log, nothing to publish"; exit 0; }
+          name="run-$(date -u +%Y%m%dT%H%M%SZ).log"
+          cp run.log "$RUNNER_TEMP/$name"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin "$LOG_BRANCH" >/dev/null; then
+            git fetch --depth=1 origin "$LOG_BRANCH"
+            git checkout -B "$LOG_BRANCH" FETCH_HEAD
+          else
+            git checkout --orphan "$LOG_BRANCH"
+            git rm -rfq .
+          fi
+
+          mkdir -p "$LOG_DIR"
+          cp "$RUNNER_TEMP/$name" "$LOG_DIR/$name"
+
+          # sliding window: names sort by timestamp, so drop everything but the newest N
+          ls -1 "$LOG_DIR" | sort | head -n -"$MAX_LOG_FILES" | while read -r old; do
+            git rm -q -- "$LOG_DIR/$old"
+          done
+
+          git add "$LOG_DIR"
+          git commit -m "logs: $name"
+          git push origin "$LOG_BRANCH"

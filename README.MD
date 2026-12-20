@@ -31,8 +31,8 @@ Docker: `docker build -t kb-sync . && docker run --env-file .env kb-sync`
   The API does not report chunk counts, so the log shows an estimate (`chunks_estimated`).
 
 ## Daily job
-- Platform / schedule: _TODO_
-- Logs: _TODO link_ — each run ends with a `SUMMARY ...` line.
+- Platform / schedule: GitHub Actions, daily at 02:00 Vietnam time (19:00 UTC), runs the Docker image
+- Logs: the `run-logs` branch, folder `logs/` (newest 100 runs, older ones are deleted); also in the Actions tab. Each run ends with a `SUMMARY ...` line.
 
 ## Sample answer
 _TODO screenshot: "How do I add a YouTube video?" with cited Article URLs_
