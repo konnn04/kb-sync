@@ -35,10 +35,14 @@ Docker: `docker build -t kb-sync . && docker run --env-file .env kb-sync`
 - Logs: the `run-logs` branch, folder `logs/` (newest 100 runs, older ones are deleted); also in the Actions tab. Each run ends with a `SUMMARY ...` line.
 
 ## Sample answer
-_TODO screenshot: "How do I add a YouTube video?" with cited Article URLs_
+![alt text](screenshots/B190CBB0-901C-4AAD-90D3-167A1E65A26C.png)
 
 ## Cut / not done
-_TODO_
+- No web demo, SSE or endpoint rate limit: not part of the test requirements.
+- No safety limit on deletion: if Zendesk returned too few articles without an error, a full run would remove the missing ones.
+- Exact chunk counts: the API does not report them.
+- Sequential upload time was not measured, so the parallel speed-up is not quantified.
 
 ## AI usage
-_TODO one or two lines on what AI helped with and how it was verified._
+Claude Code helped write and refactor the code, tests, workflows and docs. Checked with the
+pytest suite and real GitHub Actions runs (first run: 399 added, 0 failed; reruns: 399 skipped).
